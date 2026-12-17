@@ -1,0 +1,12 @@
+[package]
+name = "wander"
+version = "0.1.0"
+edition = "2021"
+description = "Wander: a small exploration game on the Susuki engine"
+
+[dependencies]
+susuki = { path = "../../Baylel-Games/susuki" }
+
+[profile.release]
+opt-level = 3
+debug = false
