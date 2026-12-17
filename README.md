@@ -1,6 +1,6 @@
 # Wander
 
-A small exploration game on the [Susuki](../../Baylel-Games/susuki) engine. Walk a meadow, find its four places, and watch the camera follow you.
+A small exploration game on the [Susuki](https://github.com/Baylel-Games/susuki) engine. Walk a meadow, find its four places, and watch the camera follow you.
 
 ## Play
 
