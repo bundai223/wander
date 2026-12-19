@@ -7,8 +7,9 @@
 //!   cargo test --release                                              the physics and the table
 //!
 //! The table, its physics, the stand-in player and the picture live in `table.rs`, `game.rs`,
-//! `autoplay.rs` and `render.rs`. No assets from Wander or any other game are used: the table is
-//! drawn from `Ui` rectangles in its own colours, so this prototype can be replaced later.
+//! `autoplay.rs` and `render.rs`. The picture is pixel art drawn from `Ui` rectangles in a
+//! night-shrine meadow theme matching Wander's art: stone curbs, glowing lantern bumpers,
+//! wooden flipper planks and a pearl ball. It is render-only; physics is unchanged.
 
 mod autoplay;
 mod game;

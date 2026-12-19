@@ -27,7 +27,9 @@ cargo run --release -- --bench --size 640x360 --shot out/wander.png --shot-scale
 
 ## Pinball prototype
 
-A minimal pinball table on Susuki: fixed camera, plunger and gravity, two flippers, three bumpers that flash and score, three balls, drain and game over. The table, ball and flippers are simple shapes in the UI layer; no character or Wander art is used, and there is no sound yet.
+A minimal pinball table on Susuki: fixed camera, plunger and gravity, two flippers, three bumpers that flash and score, three balls, drain and game over. No character is used yet, and there is no sound yet.
+
+The look is a night shrine meadow, drawn as pixel art in the UI layer (`src/bin/pinball/render.rs`, render-only; physics and the 360 x 640 table are unchanged), echoing Wander's existing art without loading its sprites: a wooden cabinet with a brass name plate around a stone-slab meadow with a winding stone path, grass tufts, pampas plumes and fallen maple leaves; a worn torii painting and hanging banners on the ground; stone-curb walls with block joints; the bumpers as stone lanterns whose warm light spills on the ground and flares with sparks and a ring when hit; wooden-plank flippers with brass pivot bolts; a pearl ball with a short trail and sparkle; a spring plunger in a chevron-marked launch lane; and a slatted drain pit. The HUD sits in dark panels: gold score at top left, pearl pips for the balls left at top right. Stars, a crescent moon and drifting fireflies fill the night around the cabinet. Screenshots live in `out/` (gitignored): `out/pinball-ready.png` (waiting to launch), `out/pinball-play.png` (in play), `out/pinball-bumper.png` (lanterns lit after hits).
 
 ```sh
 cargo run --release --bin pinball
@@ -49,8 +51,10 @@ cargo run --release --bin pinball -- --bench
 # unit tests: ball physics, flippers, bumpers, drain, and the stand-in player
 cargo test --release
 
-# a frame as a PNG in out/ (the picture fits the table to the height)
-cargo run --release --bin pinball -- --bench --size 540x900 --shot out/pinball.png --shot-frame 100
+# frames as PNGs in out/ (the picture fits the table to the height): waiting, in play, lanterns lit
+cargo run --release --bin pinball -- --bench --size 540x900 --shot out/pinball-ready.png --shot-frame 3
+cargo run --release --bin pinball -- --bench --size 540x900 --shot out/pinball-play.png --shot-frame 100
+cargo run --release --bin pinball -- --bench --size 540x900 --shot out/pinball-bumper.png --shot-frame 130
 ```
 
 `cargo run --release` still runs Wander (`default-run = "wander"` in `Cargo.toml`).
