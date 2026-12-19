@@ -3,6 +3,7 @@ name = "wander"
 version = "0.1.0"
 edition = "2021"
 description = "Wander: a small exploration game on the Susuki engine"
+default-run = "wander"
 
 [dependencies]
 susuki = { path = "../../Baylel-Games/susuki" }
