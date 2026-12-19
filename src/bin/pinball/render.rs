@@ -14,8 +14,8 @@ use susuki::ui::{self, Ui, GOLD, WHITE};
 
 // --- palette: night sky, wood, stone, warm lantern light ---------------------------
 
-const ROOM_TOP: [u8; 4] = [10, 14, 28, 255];
-const ROOM_BOT: [u8; 4] = [16, 26, 30, 255];
+const ROOM_TOP: [u8; 4] = [5, 8, 27, 255];
+const ROOM_BOT: [u8; 4] = [31, 43, 47, 255];
 const WOOD_DARK: [u8; 4] = [52, 34, 22, 255];
 const WOOD: [u8; 4] = [84, 56, 34, 255];
 const WOOD_LIGHT: [u8; 4] = [122, 84, 50, 255];
@@ -252,7 +252,7 @@ fn draw_ground(ui: &mut Ui, v: &View, game: &Game) {
         ellipse(ui, v, [x - 1.0, y - 1.5], rx - 2.0, rx * 0.5, PATH_STONE);
     }
     // grass tufts and pampas, kept clear of the lanterns and the flippers
-    for i in 0..64 {
+    for i in 0..120 {
         let x = 14.0 + hash(i, 113) * (LANE_X - 28.0);
         let y = 70.0 + hash(i, 127) * (H - 150.0);
         if game.bumpers.iter().any(|b| (b.pos[0] - x).powi(2) + (b.pos[1] - y).powi(2) < (b.r + 12.0).powi(2)) {
@@ -379,7 +379,10 @@ fn draw_drain(ui: &mut Ui, v: &View) {
 }
 
 fn stone_wall(ui: &mut Ui, v: &View, a: [f32; 2], b: [f32; 2], r: f32) {
-    // a stone curb: dark footing, grey body, pale top edge, and joints between blocks
+    // stacked side: two dark steps to the south give the curb its height, then body and top edge
+    for s in [3.0f32, 1.6] {
+        table::stroke(ui, v.p([a[0], a[1] + s]), v.p([b[0], b[1] + s]), v.r(r + 1.5 - s * 0.3), [34, 38, 46, 255]);
+    }
     table::stroke(ui, v.p(a), v.p(b), v.r(r + 1.5), STONE_DARK);
     table::stroke(ui, v.p(a), v.p(b), v.r(r), STONE);
     let off = [-r * 0.32, -r * 0.32];
@@ -421,6 +424,25 @@ fn draw_lantern(ui: &mut Ui, v: &View, game: &Game, pos: [f32; 2], r: f32, flash
     disc_t(ui, v, pos, r * (1.3 + if lit { 0.3 } else { 0.0 }), glow_c);
     ui.alpha = 1.0;
 
+    // dithered light pool on the ground: stepped checker rings, Susuki's dither pattern
+    for gy in -6i32..=6 {
+        for gx in -6i32..=6 {
+            let p = [pos[0] + gx as f32 * r * 0.42, pos[1] + gy as f32 * r * 0.42];
+            let d = ((p[0] - pos[0]).powi(2) + (p[1] - pos[1]).powi(2)).sqrt() / (r * 2.6);
+            if d < 1.0 && (gx + gy).rem_euclid(2) == 0 {
+                ui.alpha = (0.22 * (1.0 - d) * flicker) * if lit { 1.6 } else { 1.0 };
+                let q = v.p(p);
+                let s = v.r(3.0);
+                ui.rect(q[0] - s * 0.5, q[1] - s * 0.5, s, s, glow_c);
+            }
+        }
+    }
+    ui.alpha = 1.0;
+    // stacked slices: the lantern's side, five steps south, darkening downwards
+    for s in (1..=5i32).rev() {
+        let c = [LANTERN_STONE_D[0] - (5 - s) as u8 * 4, LANTERN_STONE_D[1] - (5 - s) as u8 * 4, LANTERN_STONE_D[2] - (5 - s) as u8 * 3, 255];
+        disc_t(ui, v, [pos[0], pos[1] + s as f32 * 1.3], r * (0.9 + s as f32 * 0.018), c);
+    }
     // stone base ring, then the cap
     disc_t(ui, v, pos, r, LANTERN_STONE_D);
     disc_t(ui, v, pos, r * 0.92, LANTERN_STONE);
@@ -466,7 +488,10 @@ fn draw_lantern(ui: &mut Ui, v: &View, game: &Game, pos: [f32; 2], r: f32, flash
 }
 
 fn draw_flipper(ui: &mut Ui, v: &View, pivot: [f32; 2], tip: [f32; 2]) {
-    // a wooden plank: dark edge, warm body, pale top edge, grain ticks and a rubber tip
+    // a wooden plank: stacked dark side steps, warm body, pale top edge, grain ticks and a rubber tip
+    for s in [3.2f32, 1.7] {
+        table::stroke(ui, v.p([pivot[0], pivot[1] + s]), v.p([tip[0], tip[1] + s]), v.r(FLIP_R + 1.2 - s * 0.35), [30, 20, 14, 255]);
+    }
     table::stroke(ui, v.p(pivot), v.p(tip), v.r(FLIP_R + 1.2), WOOD_DARK);
     table::stroke(ui, v.p(pivot), v.p(tip), v.r(FLIP_R), WOOD);
     let d = [tip[0] - pivot[0], tip[1] - pivot[1]];
@@ -561,6 +586,8 @@ fn draw_ball(ui: &mut Ui, v: &View, game: &Game) {
     disc_t(ui, v, pos, BALL_R, PEARL_EDGE);
     disc_t(ui, v, pos, BALL_R * 0.86, PEARL);
     ellipse(ui, v, [pos[0] + BALL_R * 0.25, pos[1] + BALL_R * 0.45], BALL_R * 0.55, BALL_R * 0.4, PEARL_SHADE);
+    // rim crescent on the dark side: the lowest stacked slice's shade
+    ellipse(ui, v, [pos[0] + BALL_R * 0.15, pos[1] + BALL_R * 0.78], BALL_R * 0.62, BALL_R * 0.22, PEARL_EDGE);
     disc_t(ui, v, [pos[0] - BALL_R * 0.3, pos[1] - BALL_R * 0.34], BALL_R * 0.34, WHITE);
     disc_t(ui, v, [pos[0] - BALL_R * 0.42, pos[1] - BALL_R * 0.46], BALL_R * 0.14, WHITE);
     let sp = v.p([pos[0] + BALL_R * 0.55, pos[1] - BALL_R * 0.55]);

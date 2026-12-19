@@ -25,6 +25,10 @@ cargo run --release -- --bench --size 640x360 --shot out/wander.png --shot-scale
 
 `--bench` opens no window. Write pictures to `out/`, which git ignores.
 
+## Art style
+
+Susukiらしい見た目の定義とピンボールへの適用ルールは [`docs/art-style.md`](docs/art-style.md) にある。
+
 ## Pinball prototype
 
 A minimal pinball table on Susuki: fixed camera, plunger and gravity, two flippers, three bumpers that flash and score, three balls, drain and game over. No character is used yet, and there is no sound yet.
