@@ -8,7 +8,7 @@
 //! `world.rs` plants the meadow, `game.rs` has the rules, `hud.rs` the screens, `pilot.rs` the stand-in player.
 //! The art is borrowed from Lamplighter. To rebuild the assets, from the repository's root:
 //!   node tools/export.js --out assets art/field-objects.html \
-//!     art/lantern-out.html art/lamplighter.html
+//!     art/lantern-out.html art/lamplighter.html art/pinball-objects.html
 //!   node tools/make-sprites.js
 
 mod game;
