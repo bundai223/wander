@@ -879,92 +879,106 @@ function buildPinStone(paint) {
 
 // Stone lantern bumper: 48 x 48, 26 slices. The base is 42 px across (radius 21), close to the collision circle.
 function buildPinBumper(paint) {
-  var S = makeSheet(48, 48, 26), C0 = 23.5, z, ST = paint.stone, GLOW = paint.glow, MOSS = paint.moss;
-  function drum(z, r, f) {
+  var S = makeSheet(48, 48, 30), C0 = 23.5, z, ST = paint.stone, GLOW = paint.glow, MOSS = paint.moss;
+  function drum(z, r, f, mossy, rimf) {
     part(S, z, 0, 0, 47, 47, function (x, y) {
       var dx = x + 0.5 - C0, dy = y + 0.5 - C0;
       return dx * dx + dy * dy <= r * r;
     }, function (x, y) {
-      if (MOSS && (z >= 18 || z <= 2) && hash(x >> 1, y >> 1, 5) < 48) return mul(MOSS, 0.74 + 0.04 * (z & 7));
+      if (MOSS && mossy && hash(x >> 1, y >> 1, 5) < 48) return mul(MOSS, 0.74 + 0.04 * (z & 7));
       return mul(ST, f * (hash(x >> 1, y >> 1, z >> 1) < 22 ? 0.9 : 1));
     }, function (x, y) {
-      if (MOSS && (z >= 18 || z <= 2) && hash(x >> 1, y >> 1, 5) < 38) return mul(MOSS, 0.64);
-      return mul(ST, f * (hash(x, y, z) < 35 ? 0.72 : 0.84));
+      if (MOSS && mossy && hash(x >> 1, y >> 1, 5) < 38) return mul(MOSS, 0.64);
+      return mul(ST, (rimf === undefined ? f * 0.8 : rimf) * (hash(x, y, z) < 35 ? 0.86 : 1));
     });
   }
-  drum(0, 21.0, 0.6); drum(1, 21.0, 0.78); drum(2, 19.0, 0.9); drum(3, 16.0, 0.8); drum(4, 16.0, 0.88);
-  for (z = 5; z <= 11; z++) drum(z, 5.2, 0.62 + 0.035 * (z - 5));
-  drum(12, 12.0, 0.8); drum(13, 13.0, 0.9); drum(14, 14.0, 1.0);
-  for (z = 15; z <= 20; z++) {
+  // a wide plinth, with a dark lower rim so the silhhouette separates from the paving
+  drum(0, 22.0, 0.50, true, 0.28); drum(1, 22.0, 0.62, true, 0.34);
+  drum(2, 21.0, 0.74, true, 0.42); drum(3, 18.5, 0.86, true, 0.50);
+  // the pillar
+  for (z = 4; z <= 11; z++) drum(z, 5.4, 0.60 + 0.030 * (z - 4), z <= 5);
+  // the lamp table
+  drum(12, 11.0, 0.78, false, 0.60); drum(13, 12.0, 0.86); drum(14, 13.0, 0.94, true); drum(15, 14.0, 1.0, true);
+  // firebox: a lit lamp ring all round the middle, on a dark stone body
+  for (z = 16; z <= 22; z++) {
     (function (z) {
-      var lit = z >= 16 && z <= 19;
-      function win(x, y) {
+      var lit = z >= 18 && z <= 21;
+      function ring(x, y) {
         var dx = x + 0.5 - C0, dy = y + 0.5 - C0;
-        return lit && ((Math.abs(dx) < 5.5 && Math.abs(dy) > 5.5) || (Math.abs(dy) < 5.5 && Math.abs(dx) > 5.5));
+        var d = Math.sqrt(dx * dx + dy * dy);
+        return lit && d > 8.0 && d <= 11.5;
       }
       part(S, z, 0, 0, 47, 47, function (x, y) {
         var dx = x + 0.5 - C0, dy = y + 0.5 - C0;
-        return dx * dx + dy * dy <= 11.5 * 11.5;
+        return dx * dx + dy * dy <= 11.8 * 11.8;
       }, function (x, y) {
-        if (win(x, y)) return GLOW;
-        return mul(ST, 0.74 + 0.03 * (z - 15));
+        if (ring(x, y)) return GLOW;
+        return mul(ST, 0.68 + 0.03 * (z - 16));
       }, function (x, y) {
-        if (win(x, y)) return GLOW;
-        return mul(ST, 0.56 + 0.03 * (z - 15));
+        if (ring(x, y)) return GLOW;
+        return mul(ST, 0.52 + 0.03 * (z - 16));
       });
     })(z);
   }
-  var RF = [[21, 14.5], [22, 12.5], [23, 9.5], [24, 6.0]];
-  RF.forEach(function (q) { drum(q[0], q[1], 0.7 + 0.09 * (q[0] - 21)); });
-  drum(25, 3.0, 1.1);
+  // the dome: six slices, each narrower and brighter, then a small finial
+  var RF = [[23, 13.5], [24, 12.5], [25, 11.0], [26, 9.0], [27, 6.2], [28, 3.6]];
+  RF.forEach(function (q) { drum(q[0], q[1], 0.82 + 0.055 * (q[0] - 23), q[0] >= 27); });
+  drum(29, 1.9, 1.18);
   S.emissive = [GLOW];
   return S;
 }
 
 // Flipper: 88 x 16, 14 slices. A capsule 72 px between pivots and 7 px in radius: local x -36 is the pivot bolt, +36 the rubber tip.
 function buildPinFlipper(paint) {
-  var S = makeSheet(88, 16, 14), z, C0 = 43.5, CY = 7.5;
-  var WOOD = paint.wood, DARK = paint.dark, LIGHT = paint.light, RUB = paint.rubber, RUBD = paint.rubber_dark, BR = paint.brass, BRH = paint.brass_hi;
-  function capsule(x, y) {
+  var S = makeSheet(88, 16, 16), z, C0 = 43.5, CY = 7.5;
+  var WOOD = paint.wood, DARK = paint.dark, LIGHT = paint.light, STEEL = paint.steel, STEEL_HI = paint.steel_hi,
+      STEEL_D = paint.steel_dark, BR = paint.brass, BRH = paint.brass_hi, INK = [34, 24, 18];
+  function capsule(x, y, grow) {
     var lx = x + 0.5 - C0, ly = y + 0.5 - CY;
     var cx = Math.max(-36, Math.min(36, lx));
-    var dx = lx - cx, dy = ly;
-    return dx * dx + dy * dy <= 7.0 * 7.0;
+    var dx = lx - cx, dy = ly, r = 7.0 + grow;
+    return dx * dx + dy * dy <= r * r;
   }
-  for (z = 0; z < 14; z++) {
+  for (z = 0; z < 16; z++) {
     (function (z) {
-      var f = z < 2 ? 0.62 + 0.08 * z : z < 10 ? 0.86 + 0.02 * (z - 2) : 1.0 + 0.025 * (z - 10);
-      part(S, z, 0, 0, 87, 15, capsule, function (x, y) {
+      var f = z < 3 ? 0.60 + 0.06 * z : z < 11 ? 0.82 + 0.02 * (z - 3) : 0.98 + 0.02 * (z - 11);
+      var grow = z >= 14 ? 0.6 : 0;
+      part(S, z, 0, 0, 87, 15, function (x, y) { return capsule(x, y, grow); }, function (x, y) {
         var lx = x + 0.5 - C0;
-        if (lx >= 29.0) return mul(RUB, f * (z >= 11 ? 1.08 : 1));
-        if (lx >= 25.0) return mul(BR, f);
+        if (lx >= 30.0) return mul(STEEL, f * (z >= 13 ? 1.08 : 1));
         var grain = hash(Math.floor(x / 5), Math.floor(y / 3), z >> 1);
-        return mul(grain < 25 ? DARK : grain > 82 ? LIGHT : WOOD, f);
+        if (Math.abs(y + 0.5 - CY - 1) < 0.5 && lx < 27) return mul(DARK, f);      // a plank seam
+        return mul(grain < 24 ? DARK : grain > 82 ? LIGHT : WOOD, f);
       }, function (x, y) {
         var lx = x + 0.5 - C0;
-        if (lx >= 29.0) return mul(RUBD, 0.9);
-        if (lx >= 25.0) return mul(BR, 0.7);
-        return mul(DARK, 0.9);
+        if (lx >= 30.0) return mul(STEEL_D, 0.9);
+        var g = hash(Math.floor(x / 2), Math.floor(y / 3), z);
+        return g < 30 ? [18, 14, 16] : g > 84 ? [46, 34, 24] : INK;
       });
     })(z);
   }
-  for (z = 11; z <= 13; z++) {
+  // brass pivot bolt: a dark ring with a raised brass head, visible from the top
+  for (z = 11; z <= 15; z++) {
     (function (z) {
-      var r = z === 11 ? 3.2 : z === 12 ? 2.6 : 1.5;
-      disc(S, z, C0 - 36, CY, r, z === 13 ? BRH : BR);
+      var r = z === 11 ? 4.6 : z === 12 ? 4.2 : z === 13 ? 3.4 : z === 14 ? 2.4 : 1.4;
+      disc(S, z, C0 - 36, CY, r, z === 15 ? BRH : z === 11 ? [46, 34, 22] : BR);
     })(z);
   }
+  disc(S, 15, C0 - 36.8, CY - 0.9, 0.9, [255, 230, 160]);
   return S;
 }
 
-// Pearl ball: 16 x 16, 12 slices. A sphere of radius 8 px; its pearl and highlight pixels are emissive.
+// Pearl ball: 16 x 16, 8 slices. A sphere of radius 8 px with a shaded pearl ramp and a small emissive
+// specular. The dark ink rim is computed on the projected silhouette (tilted stack) so only the outline is
+// ink, never a band inside the sphere.
 function buildPinBall() {
-  var S = makeSheet(16, 16, 12), R = 8, z;
+  var S = makeSheet(16, 16, 8), R = 8, z, x, y;
+  var INK = [6, 6, 12], STEP = 1.282;
   var L = [-0.45, -0.55, 0.70], n = Math.sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]);
   L = [L[0] / n, L[1] / n, L[2] / n];
-  for (z = 0; z < 12; z++) {
+  for (z = 0; z < 8; z++) {
     (function (z) {
-      var h = (z + 0.5) * 16 / 12;
+      var h = (z + 0.5) * 16 / 8;
       var r = Math.sqrt(Math.max(0.05, R * R - (h - R) * (h - R)));
       part(S, z, 0, 0, 15, 15, function (x, y) {
         var dx = x + 0.5 - 7.5, dy = y + 0.5 - 7.5;
@@ -973,14 +987,35 @@ function buildPinBall() {
         var dx = x + 0.5 - 7.5, dy = y + 0.5 - 7.5;
         var nz = Math.sqrt(Math.max(0, 1 - (dx * dx + dy * dy) / (R * R)));
         var t = (dx / R) * L[0] + (dy / R) * L[1] + nz * L[2];
-        if (t > 0.86) return [255, 252, 244];
-        if (t > 0.42) return [244, 238, 228];
-        if (t > 0.05) return [204, 192, 186];
-        return [140, 128, 124];
-      });
+        if (t > 0.955) return [255, 252, 244];
+        if (t > 0.52) return [244, 238, 228];
+        if (t > 0.20) return [208, 196, 190];
+        if (t > -0.10) return [172, 160, 156];
+        return [136, 124, 122];
+      }, null);
     })(z);
   }
-  S.emissive = [[255, 252, 244], [244, 238, 228]];
+  var cover = new Uint8Array(64 * 80), base = 32, up = 32;
+  function key(X, Y) { return (Y + up) * 64 + (X + base); }
+  for (z = 0; z < 8; z++) {
+    var lift = Math.round(z * STEP);
+    for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) {
+      if (S.data[(y * S.width + z * 16 + x) * 4 + 3]) cover[key(x, y - lift)] = 1;
+    }
+  }
+  for (z = 0; z < 8; z++) {
+    var lift = Math.round(z * STEP);
+    for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) {
+      if (!S.data[(y * S.width + z * 16 + x) * 4 + 3]) continue;
+      var X = x, Y = y - lift, rim = false;
+      for (var ry = -2; ry <= 2 && !rim; ry++) for (var rx = -2; rx <= 2; rx++) {
+        if (Math.abs(rx) + Math.abs(ry) > 2) continue;
+        if (!cover[key(X + rx, Y + ry)]) { rim = true; break; }
+      }
+      if (rim) S.set(z, x, y, INK);
+    }
+  }
+  S.emissive = [[255, 252, 244], [244, 238, 228], [208, 196, 190]];
   return S;
 }
 
@@ -995,22 +1030,101 @@ function buildPinPlunger(paint) {
   return S;
 }
 
-// Stone paver: 12 x 10, 4 slices. Slice 0 is empty so the stone lies flat with no cast shadow.
-function buildPinPaver(paint) {
-  var S = makeSheet(12, 10, 4), z, ST = paint.stone, MOSS = paint.moss;
-  for (z = 1; z <= 3; z++) {
+// Stone paver: 12 x 10, 3-7 stone slices plus a contact shadow. Each slice is jittered 1-2 px sideways, the
+// lower slices are the dark side face and the top slice is lit. Slice 0 stays empty so the engine adds no
+// second shadow; slice 1 is the baked contact shadow, pushed toward the camera.
+function buildPinPaver(paint, opt) {
+  opt = opt || {};
+  var n = opt.n || 4, count = n + 2, S = makeSheet(12, 10, count), z;
+  var ST = paint.stone, MOSS = paint.moss, RIM = paint.rim || mul(ST, 0.5), seed = opt.seed || 3, sh = opt.shadow || 1;
+  part(S, 1, 0, 0, 11, 9, function (x, y) {
+    var lx = x - 1, ly = y - sh;
+    if (lx < 0 || lx > 11 || ly < 0 || ly > 9) return false;
+    var dx = Math.min(lx, 11 - lx), dy = Math.min(ly, 9 - ly);
+    return dx + dy >= 2;
+  }, function (x, y) {
+    return hash(x, y, seed + 3) < 30 ? [26, 24, 28] : [34, 30, 32];
+  }, function () { return [24, 22, 24]; });
+  for (z = 0; z < n; z++) {
     (function (z) {
-      var f = 0.72 + 0.11 * (z - 1);
-      part(S, z, 0, 0, 11, 9, function (x, y) {
-        var dx = Math.min(x, 11 - x), dy = Math.min(y, 9 - y);
+      var t = n <= 1 ? 1 : z / (n - 1);
+      var top = z === n - 1;
+      var jx = ((hash(seed, z, 1) % 3) - 1) * (hash(seed, z, 2) < 45 ? 2 : 1);
+      var jy = (hash(seed, z, 4) % 3 === 0) ? ((hash(seed, z, 5) < 50) ? 1 : -1) : 0;
+      var f = top ? 1.06 : 0.62 + 0.30 * t;
+      part(S, z + 2, 0, 0, 11, 9, function (x, y) {
+        var lx = x - jx, ly = y - jy;
+        if (lx < 0 || lx > 11 || ly < 0 || ly > 9) return false;
+        var dx = Math.min(lx, 11 - lx), dy = Math.min(ly, 9 - ly);
         return dx + dy >= 2;
       }, function (x, y) {
-        if (MOSS && z === 3 && hash(x >> 1, y >> 1, 7) < 55) return mul(MOSS, 0.78);
-        return mul(ST, f * (hash(x >> 1, y >> 1, z) < 25 ? 0.88 : 1));
+        var lx = x - jx;
+        if (top) {
+          if (MOSS && (lx <= 1 || lx >= 10 || y <= 0 || y >= 8) && hash(x, y, seed + 7) < 52) return mul(MOSS, 0.80);
+          if (hash(x, y, seed + 11) < 4) return mul(ST, f * 0.52);
+          var ck = seed % 9;
+          if (hash(seed, 0, 13) < 55 && y > 1 && y < 8 && Math.abs(lx - (2 + ck) + (y - 4) * 0.6) < 0.75) return mul(ST, f * 0.48);
+        }
+        var h = hash(x >> 1, y >> 1, seed + z);
+        return mul(ST, f * (h < 24 ? 0.88 : 1));
       }, function (x, y) {
-        return mul(ST, f * (hash(x, y, z) < 35 ? 0.68 : 0.78));
+        if (top) {
+          if (MOSS && hash(x, y, seed + 5) < 46) return mul(MOSS, 0.70);
+          return mul(ST, f * 0.60);
+        }
+        return mul(RIM, f + 0.12);
       });
     })(z);
+  }
+  return S;
+}
+
+// Loose pebble: 7 x 5, 4 slices. A small stone in the seams; slice 0 is empty, slice 1 its contact shadow.
+function buildPinPebble(paint) {
+  var S = makeSheet(7, 5, 6), ST = paint.stone, MOSS = paint.moss;
+  part(S, 1, 0, 0, 6, 4, function (x, y) {
+    var dx = x + 0.5 - 3.5, dy = y + 0.5 - 3.0;
+    return dx * dx / 6.5 + dy * dy / 3.0 <= 1.0;
+  }, function () { return [30, 28, 30]; }, function () { return [25, 23, 25]; });
+  for (var z = 2; z <= 5; z++) {
+    (function (z) {
+      var t = (z - 2) / 3.0, top = z === 5;
+      part(S, z, 0, 0, 6, 4, function (x, y) {
+        var dx = x + 0.5 - 3.3, dy = y + 0.5 - (2.7 - t * 0.4);
+        return dx * dx / (5.2 - t * 0.6) + dy * dy / (2.3 - t * 0.3) <= 1.0;
+      }, function (x, y) {
+        if (top && MOSS && hash(x, y, 9) < 35) return mul(MOSS, 0.80);
+        return mul(ST, (0.56 + 0.44 * t) * (hash(x, y, 4) < 28 ? 0.86 : 1.0));
+      }, function () { return mul(ST, top ? 0.7 : 0.44); });
+    })(z);
+  }
+  return S;
+}
+
+// A crack in the paving: 16 x 6, 6 slices. The jagged seam rides high so it shows above the paving stones.
+function buildPinCrack(paint) {
+  var S = makeSheet(16, 6, 6), C = paint.dark, x, y;
+  for (x = 0; x < 16; x++) {
+    y = 3 + Math.floor(Math.sin(x * 0.9) * 1.0);
+    S.set(5, x, y, C);
+    if (hash(x, 0, 2) < 40) S.set(5, x, Math.max(0, y - 1), mul(C, 1.3));
+  }
+  return S;
+}
+
+// Gravel bed: 20 x 16, 2 slices. Slice 0 is empty; slice 1 is a flat bed of dark earth, pebbles and moss
+// that fills the seams under the stacked pavers with no wide single-colour patch.
+function buildPinGravel(paint) {
+  var S = makeSheet(20, 16, 2), x, y;
+  for (y = 0; y < 16; y++) for (x = 0; x < 20; x++) {
+    var h = hash(x, y, 7), n = hash(x >> 1, y >> 1, 3);
+    var c;
+    if (h < 7) c = paint.pebble;
+    else if (h < 18) c = paint.stone;
+    else if (h < 38) c = paint.moss;
+    else if (h < 56) c = paint.dark;
+    else c = paint.earth;
+    S.set(1, x, y, mul(c, 0.86 + (hash(x, y, 9) % 22) / 100));
   }
   return S;
 }
@@ -1024,9 +1138,11 @@ function buildPinDrain(paint) {
         var dx = Math.min(x, 63 - x), dy = Math.min(y, 11 - y);
         return dx + dy >= 2;
       }, function (x, y) {
-        if (z === 1) return hash(x, y, 3) < 25 ? [12, 14, 18] : PIT;
+        var post = (x >= 14 && x <= 16) || (x >= 30 && x <= 32) || (x >= 46 && x <= 48);
+        if (post) return hash(x, y, 5) < 30 ? mul(WOOD, 0.86) : mul(DARK, 1.05);
         if ((y >= 3 && y <= 4) || (y >= 7 && y <= 8)) return hash(x, 1, 2) < 30 ? mul(WOOD, 1.08) : WOOD;
-        return mul(DARK, 0.8);
+        if (z === 1) return hash(x, y, 3) < 25 ? [12, 14, 18] : PIT;
+        return hash(x, 1, 3) < 22 ? [20, 22, 30] : mul(DARK, 0.8);
       }, function (x, y) {
         return z === 1 ? [10, 12, 16] : mul(DARK, 0.8);
       });
@@ -1053,27 +1169,27 @@ var OBJECTS = [
     ]
   },
   {
-    id: "pin_bumper", name: "Pinball bumper lantern", w: 48, h: 48, count: 26, view: 160, pos: [80, 112],
-    maxSpacing: 2, shadowSlice: 21, sheetScale: 2, lightScale: 2, build: buildPinBumper, paintLabel: "Stone and flame",
-    note: "A wide stone lantern whose base is 42 px across. Each paint has a different flame colour.",
+    id: "pin_bumper", name: "Pinball bumper lantern", w: 48, h: 48, count: 30, view: 160, pos: [80, 112],
+    maxSpacing: 2, shadowSlice: 0, sheetScale: 2, lightScale: 2, build: buildPinBumper, paintLabel: "Stone and flame",
+    note: "A wide stone lantern whose base is 42 px across, with a lit ring and a six-slice dome. Each paint has a different flame colour.",
     paints: [
-      { name: "Granite, warm flame", stone: [132, 134, 140], glow: [255, 190, 96] },
-      { name: "Mossy, pale flame", stone: [112, 118, 108], glow: [255, 222, 140], moss: [92, 134, 70] },
-      { name: "Dark stone, spirit flame", stone: [86, 88, 104], glow: [150, 224, 255] }
+      { name: "Granite, warm flame", stone: [150, 152, 158], glow: [255, 190, 96] },
+      { name: "Mossy, pale flame", stone: [132, 138, 126], glow: [255, 222, 140], moss: [92, 134, 70] },
+      { name: "Dark stone, spirit flame", stone: [104, 106, 122], glow: [150, 224, 255] }
     ]
   },
   {
-    id: "pin_flipper", name: "Pinball flipper", w: 88, h: 16, count: 14, view: 192, pos: [96, 148],
-    maxSpacing: 1.5, shadowSlice: 0, sheetScale: 3, build: buildPinFlipper, paintLabel: "Wood and rubber",
-    note: "A capsule 72 px between pivots, 7 px in radius; pivot bolt at local x -36, rubber tip at +36.",
+    id: "pin_flipper", name: "Pinball flipper", w: 88, h: 16, count: 16, view: 192, pos: [96, 148],
+    maxSpacing: 1.5, shadowSlice: 0, sheetScale: 3, build: buildPinFlipper, paintLabel: "Wood and steel",
+    note: "A capsule 72 px between pivots and 7 px in radius: painted wood, a steel cap, a brass pivot bolt and a dark ink outline.",
     paints: [
-      { name: "Oak, red rubber", wood: [122, 84, 50], dark: [78, 52, 32], light: [166, 118, 72], rubber: [168, 62, 44], rubber_dark: [132, 46, 34], brass: [206, 164, 84], brass_hi: [240, 210, 140] }
+      { name: "Oak, steel cap", wood: [122, 84, 50], dark: [78, 52, 32], light: [166, 118, 72], steel: [152, 158, 168], steel_hi: [210, 214, 220], steel_dark: [88, 94, 106], brass: [206, 164, 84], brass_hi: [240, 210, 140] }
     ]
   },
   {
-    id: "pin_ball", name: "Pearl ball", w: 16, h: 16, count: 12, view: 64, pos: [32, 44],
-    maxSpacing: 1.5, shadowSlice: 1, sheetScale: 3, build: buildPinBall, paintLabel: "Pearl",
-    note: "A sphere of radius 8 px. Its bright pearl pixels are emissive, so it stays the brightest thing at night.",
+    id: "pin_ball", name: "Pearl ball", w: 16, h: 16, count: 8, view: 64, pos: [32, 44],
+    maxSpacing: 1.5, shadowSlice: 2, sheetScale: 3, build: buildPinBall, paintLabel: "Pearl",
+    note: "A sphere of radius 8 px with a dark ink rim, a shaded pearl ramp and a small emissive specular; it has a contact shadow.",
     paints: [{ name: "Pearl" }]
   },
   {
@@ -1083,14 +1199,63 @@ var OBJECTS = [
     paints: [{ name: "Red knob", wood: [96, 70, 46], red: [188, 54, 44], red_hi: [238, 118, 88] }]
   },
   {
-    id: "pin_paver", name: "Pinball paver", w: 12, h: 10, count: 4, view: 64, pos: [32, 42],
-    maxSpacing: 2, shadowSlice: 0, sheetScale: 3, build: buildPinPaver, paintLabel: "Stone",
-    note: "A flat slab with clipped corners. Slice 0 is empty, so it casts no shadow.",
+    id: "pin_paver", name: "Pinball paver", w: 12, h: 10, count: 6, view: 64, pos: [32, 42],
+    maxSpacing: 1, shadowSlice: 0, sheetScale: 3, build: function (p) { return buildPinPaver(p, { n: 4, seed: 3, shadow: 1 }); }, paintLabel: "Stone",
+    note: "Four stacked stone slices with jittered sides, a lit top, moss in the seams and a baked contact shadow; slice 0 is empty.",
+    paints: [
+      { name: "Grey granite", stone: [138, 140, 148], rim: [80, 84, 94] },
+      { name: "Mossy", stone: [122, 128, 120], moss: [90, 134, 68], rim: [68, 82, 68] },
+      { name: "Dark basalt", stone: [88, 90, 106], rim: [52, 54, 68] },
+      { name: "Warm sandstone", stone: [152, 142, 124], moss: [94, 128, 66], rim: [84, 76, 62] },
+      { name: "Cool slate", stone: [116, 124, 140], rim: [64, 68, 84] }
+    ]
+  },
+  {
+    id: "pin_paver_small", name: "Pinball paver, low", w: 12, h: 10, count: 5, view: 64, pos: [32, 42],
+    maxSpacing: 1, shadowSlice: 0, sheetScale: 3, build: function (p) { return buildPinPaver(p, { n: 3, seed: 11, shadow: 2 }); }, paintLabel: "Stone",
+    note: "A three-slice paver: a thin slab with a deeper contact shadow.",
+    paints: [
+      { name: "Grey granite", stone: [138, 140, 148], rim: [80, 84, 94] },
+      { name: "Mossy", stone: [122, 128, 120], moss: [90, 134, 68], rim: [68, 82, 68] },
+      { name: "Dark basalt", stone: [88, 90, 106], rim: [52, 54, 68] },
+      { name: "Warm sandstone", stone: [152, 142, 124], moss: [94, 128, 66], rim: [84, 76, 62] },
+      { name: "Cool slate", stone: [116, 124, 140], rim: [64, 68, 84] }
+    ]
+  },
+  {
+    id: "pin_paver_tall", name: "Pinball paver, tall", w: 12, h: 10, count: 9, view: 64, pos: [32, 42],
+    maxSpacing: 1, shadowSlice: 0, sheetScale: 3, build: function (p) { return buildPinPaver(p, { n: 7, seed: 17, shadow: 1 }); }, paintLabel: "Stone",
+    note: "A seven-slice paver; its stacked side face is easy to read at the tilted camera.",
+    paints: [
+      { name: "Grey granite", stone: [138, 140, 148], rim: [80, 84, 94] },
+      { name: "Mossy", stone: [122, 128, 120], moss: [90, 134, 68], rim: [68, 82, 68] },
+      { name: "Dark basalt", stone: [88, 90, 106], rim: [52, 54, 68] },
+      { name: "Warm sandstone", stone: [152, 142, 124], moss: [94, 128, 66], rim: [84, 76, 62] },
+      { name: "Cool slate", stone: [116, 124, 140], rim: [64, 68, 84] }
+    ]
+  },
+  {
+    id: "pin_pebble", name: "Pinball pebble", w: 7, h: 5, count: 6, view: 32, pos: [16, 22],
+    maxSpacing: 1, shadowSlice: 0, sheetScale: 4, build: buildPinPebble, paintLabel: "Stone",
+    note: "A small stone in the seams, with a contact shadow and a dark side.",
     paints: [
       { name: "Grey granite", stone: [124, 126, 134] },
       { name: "Mossy", stone: [108, 112, 110], moss: [88, 132, 66] },
-      { name: "Dark basalt", stone: [74, 76, 90] }
+      { name: "Dark basalt", stone: [80, 82, 96] },
+      { name: "Warm sandstone", stone: [138, 130, 114] }
     ]
+  },
+  {
+    id: "pin_crack", name: "Pinball crack", w: 16, h: 6, count: 6, view: 32, pos: [16, 22],
+    maxSpacing: 1, shadowSlice: 0, sheetScale: 4, build: buildPinCrack, paintLabel: "Seam",
+    note: "A dark jagged seam laid in the paving; slice 0 is empty.",
+    paints: [{ name: "Dark seam", dark: [34, 32, 34] }]
+  },
+  {
+    id: "pin_gravel", name: "Pinball gravel bed", w: 20, h: 16, count: 2, view: 64, pos: [32, 42],
+    maxSpacing: 1, shadowSlice: 0, sheetScale: 3, build: buildPinGravel, paintLabel: "Gravel",
+    note: "A dark bed of earth, moss and pebbles that fills the seams under the paving stones; slice 0 is empty.",
+    paints: [{ name: "Night gravel", earth: [78, 70, 56], dark: [46, 44, 42], moss: [60, 86, 52], stone: [98, 100, 102], pebble: [124, 122, 118] }]
   },
   {
     id: "pin_drain", name: "Pinball drain", w: 64, h: 12, count: 3, view: 96, pos: [48, 76],

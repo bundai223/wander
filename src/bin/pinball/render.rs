@@ -88,6 +88,11 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
     let ball = find(assets, "pin_ball")?;
     let plunger = find(assets, "pin_plunger")?;
     let paver = find(assets, "pin_paver")?;
+    let paver_small = find(assets, "pin_paver_small")?;
+    let paver_tall = find(assets, "pin_paver_tall")?;
+    let pebble = find(assets, "pin_pebble")?;
+    let crack = find(assets, "pin_crack")?;
+    let gravel = find(assets, "pin_gravel")?;
     let drain = find(assets, "pin_drain")?;
     let grass = find(assets, "grass")?;
     let pampas = find(assets, "pampas")?;
@@ -228,41 +233,65 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
         }
     }
 
-    // --- pavers: the trodden yard and path inside the table, the path outside ------------
-    let flip_segments: Vec<([f32; 2], [f32; 2])> = [(table::LEFT_PIVOT, table::LEFT_REST), (table::RIGHT_PIVOT, table::RIGHT_REST)]
-        .iter()
-        .map(|(pivot, rest)| {
-            let a = rest.to_radians();
-            (*pivot, [pivot[0] + a.cos() * table::FLIP_LEN, pivot[1] + a.sin() * table::FLIP_LEN])
-        })
-        .collect();
-    let px_n = (table::W / 11.0).ceil() as i32;
-    let py_n = (table::H / 10.0).ceil() as i32;
-    for j in 0..py_n {
-        for i in 0..px_n {
-            let pos = [MARGIN + i as f32 * 11.0 + 1.0 + (rng.f() - 0.5) * 5.0, MARGIN + j as f32 * 10.0 + 1.0 + (rng.f() - 0.5) * 5.0];
-            let luck = rng.f();
-            let tone = rng.f();
-            let turn = rng.f();
-            if meadow.off_path(pos) > 4.0 + luck * 10.0 || luck > 0.88 {
-                continue;
-            }
-            if pos[0] < MARGIN + 4.0 || pos[0] > MARGIN + table::W - 4.0 || pos[1] < MARGIN + 4.0 || pos[1] > MARGIN + table::H - 4.0 {
-                continue;
-            }
-            let local = [pos[0] - MARGIN, pos[1] - MARGIN];
-            if table::bumpers().iter().any(|b| dist(local, b.pos) < b.r + 10.0)
-                || flip_segments.iter().any(|(a, b)| seg_dist(local, *a, *b) < 9.0)
-                || dist(local, table::START) < 14.0
-                || dist(local, [table::START[0], table::H - 8.0]) < 16.0
-                || dist(local, [182.5, table::H + 4.0]) < 34.0
-            {
-                continue;
-            }
-            let lane = pos[0] > MARGIN + table::LANE_X - 6.0 && pos[1] > MARGIN + table::LANE_TOP - 10.0;
-            let paint = if lane { 2 } else if tone > 0.72 { 1 } else if tone < 0.22 { 2 } else { 0 };
-            objects.push(thing(paver, paint, pos, (turn * 4.0).floor() * std::f32::consts::FRAC_PI_2, 1.0));
+    // --- paving: a dense stacked-stone floor inside the table, and the path outside ------
+    // a gravel bed under everything so no bare earth shows through the seams
+    let mut ty = MARGIN - 2.0;
+    while ty < MARGIN + table::H + 2.0 {
+        let mut tx = MARGIN - 2.0;
+        while tx < MARGIN + table::W + 2.0 {
+            objects.push(thing(gravel, 0, [tx, ty], 0.0, 1.0));
+            tx += 20.0;
         }
+        ty += 16.0;
+    }
+    // stacked paving stones, spaced so their lit tops, side faces and shadows read at 32 degrees
+    let step_x = 11.5;
+    let step_y = 10.0;
+    let mut row = 0i32;
+    let mut gy = MARGIN - 2.0;
+    while gy < MARGIN + table::H + 2.0 {
+        let mut gx = MARGIN - 2.0 + if row % 2 == 1 { step_x * 0.5 } else { 0.0 };
+        while gx < MARGIN + table::W + 2.0 {
+            let pos = [gx + (rng.f() - 0.5) * 3.0, gy + (rng.f() - 0.5) * 3.0];
+            let local = [pos[0] - MARGIN, pos[1] - MARGIN];
+            let keep_clear = ((local[0] - 182.5).abs() < 34.0 && local[1] > table::H - 14.0)
+                || dist(local, [table::START[0], table::H - 8.0]) < 13.0;
+            if !keep_clear {
+                let pick = rng.f();
+                let def = if pick < 0.50 { paver } else if pick < 0.96 { paver_small } else { paver_tall };
+                let tone = vnoise([pos[0] + 31.0, pos[1] + 77.0], 54.0) + (rng.f() - 0.5) * 0.36;
+                let paint = if tone < 0.28 { 2 } else if tone < 0.44 { 3 } else if tone < 0.60 { 4 } else if tone < 0.78 { 1 } else { 0 };
+                let turn = (rng.below(4) as f32) * std::f32::consts::FRAC_PI_2;
+                objects.push(thing(def, paint, pos, turn, 1.0));
+            }
+            gx += step_x;
+        }
+        gy += step_y;
+        row += 1;
+    }
+    // small stones and cracks in the seams
+    for _ in 0..900 {
+        let pos = [MARGIN + 2.0 + rng.f() * (table::W - 4.0), MARGIN + 2.0 + rng.f() * (table::H - 4.0)];
+        let local = [pos[0] - MARGIN, pos[1] - MARGIN];
+        if (local[0] - 182.5).abs() < 34.0 && local[1] > table::H - 18.0 {
+            continue;
+        }
+        if dist(local, [table::START[0], table::H - 8.0]) < 13.0 {
+            continue;
+        }
+        let turn = (rng.below(4) as f32) * std::f32::consts::FRAC_PI_2;
+        objects.push(thing(pebble, rng.below(4), pos, turn, 1.0));
+    }
+    for _ in 0..140 {
+        let pos = [MARGIN + 8.0 + rng.f() * (table::W - 16.0), MARGIN + 6.0 + rng.f() * (table::H - 12.0)];
+        let local = [pos[0] - MARGIN, pos[1] - MARGIN];
+        if (local[0] - 182.5).abs() < 34.0 && local[1] > table::H - 18.0 {
+            continue;
+        }
+        if dist(local, [table::START[0], table::H - 8.0]) < 16.0 {
+            continue;
+        }
+        objects.push(thing(crack, 0, pos, rng.f() * TAU, 1.0));
     }
     // shrine apron and the path south of the table
     for j in 0..8 {
@@ -339,6 +368,36 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
         }
     }
 
+    // --- dry grass tufts scattered in the paving seams inside the table -----------------
+    for j in 0..(table::H as i32 / 10) {
+        for i in 0..(table::W as i32 / 10) {
+            let pos = [MARGIN + i as f32 * 10.0 + rng.f() * 9.0, MARGIN + j as f32 * 10.0 + rng.f() * 9.0];
+            let luck = rng.f();
+            let local = [pos[0] - MARGIN, pos[1] - MARGIN];
+            if local[0] > table::LANE_X - 8.0 && local[1] > table::LANE_TOP - 24.0 {
+                continue;
+            }
+            if local[1] > 450.0 && local[1] < 628.0 && local[0] > 40.0 && local[0] < 320.0 {
+                continue;
+            }
+            if table::bumpers().iter().any(|b| dist(local, b.pos) < b.r + 13.0) {
+                continue;
+            }
+            if dist(local, table::START) < 16.0 || ((local[0] - 182.5).abs() < 36.0 && local[1] > table::H - 18.0) {
+                continue;
+            }
+            if luck > 0.30 {
+                continue;
+            }
+            let paint = if rng.f() < 0.78 { 1 } else { 2 };
+            let size = if rng.f() < 0.55 { 1.0 } else { 1.3 };
+            let turn = rng.f() * TAU;
+            let mut o = thing(grass, paint, pos, turn, size);
+            o.sway = Some(0.35);
+            objects.push(o);
+        }
+    }
+
     // --- stone walls, laid block by block along every wall segment -----------------------
     for (wi, wall) in table::walls().iter().enumerate() {
         let d = [wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]];
@@ -356,7 +415,9 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
 
     // --- moving pieces ------------------------------------------------------------------
     let ball_i = objects.len();
-    objects.push(free(assets, ball, 0, at(table::START), 0.0));
+    let mut ball_obj = free(assets, ball, 0, at(table::START), 0.0);
+    ball_obj.alt = 7.0;
+    objects.push(ball_obj);
 
     let mut flippers = [0usize; 2];
     for (i, (pivot, rest)) in [(table::LEFT_PIVOT, table::LEFT_REST), (table::RIGHT_PIVOT, table::RIGHT_REST)].iter().enumerate() {
@@ -373,7 +434,7 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
             paint: i,
             pos: at(b.pos),
             turn: 0.0,
-            alt: 0.0,
+            alt: 11.0,
             phase: 0.0,
             motion: Motion::Still,
             sway: None,
@@ -559,3 +620,4 @@ mod tests {
         assert!(ui.quads.len() > 20);
     }
 }
+
