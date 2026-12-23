@@ -7,6 +7,7 @@
 
 use crate::game::{Game, State};
 use crate::table;
+use susuki::app::tilted;
 use susuki::assets::Assets;
 use susuki::effects::Effects;
 use susuki::scene::{facing, vnoise, Dither, Light, Meadow, Motion, Object, Pattern, Rng, Scene, Stream, Wind};
@@ -19,6 +20,7 @@ pub const CENTER: [f32; 2] = [MARGIN + table::W * 0.5, MARGIN + table::H * 0.5];
 pub const TILT: f32 = 32.0;
 
 const TAU: f32 = std::f32::consts::TAU;
+const BALL_ALT: f32 = 7.0;
 const PEARL: [u8; 4] = [244, 238, 228, 255];
 const PEARL_EDGE: [u8; 4] = [140, 128, 124, 255];
 
@@ -26,9 +28,9 @@ const PEARL_EDGE: [u8; 4] = [140, 128, 124, 255];
 pub struct Rig {
     ball: usize,
     flippers: [usize; 2],
-    bumpers: [usize; 3],
     plunger: usize,
-    bumper_lights: [usize; 3],
+    ball_light: usize,
+    ball_light_offset: f32,
 }
 
 /// Table units to world units.
@@ -416,7 +418,7 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
     // --- moving pieces ------------------------------------------------------------------
     let ball_i = objects.len();
     let mut ball_obj = free(assets, ball, 0, at(table::START), 0.0);
-    ball_obj.alt = 7.0;
+    ball_obj.alt = BALL_ALT;
     objects.push(ball_obj);
 
     let mut flippers = [0usize; 2];
@@ -426,9 +428,7 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
         objects.push(free(assets, flipper, 0, at(mid), angle));
     }
 
-    let mut bumpers = [0usize; 3];
     for (i, b) in table::bumpers().iter().enumerate() {
-        bumpers[i] = objects.len();
         objects.push(Object {
             def: bumper,
             paint: i,
@@ -448,9 +448,12 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
     objects.push(free(assets, plunger, 0, at([table::START[0], table::H - 8.0]), 0.0));
 
     // --- lights: three bumper lanterns plus the shrine and five lit lanterns -------------
-    let mut bumper_lights = [0usize; 3];
+    // Place the flash on the table behind the raised ball's projected centre.
+    let (squash, spacing) = tilted(TILT);
+    let ball_light_offset = (BALL_ALT + (assets.defs[ball].count - 1) as f32 * spacing * 0.5) / squash;
+    let ball_light = lights.len();
+    lights.push(Light { pos: at(table::START), radius: 1.5 * table::BALL_R - 1.0, colour: [1.0, 1.0, 1.0], strength: 0.0 });
     for (i, b) in table::bumpers().iter().enumerate() {
-        bumper_lights[i] = lights.len();
         let colour = match i { 1 => [1.0, 0.90, 0.66], 2 => [0.62, 0.86, 1.0], _ => [1.0, 0.78, 0.46] };
         lights.push(Light { pos: at(b.pos), radius: 34.0, colour, strength: 0.14 });
     }
@@ -464,7 +467,7 @@ pub fn build_scene(assets: &Assets) -> Result<(Scene, Rig), String> {
     scene.dither = Dither { pattern: Pattern::Coarse, steps: 5.0 };
     scene.focus = CENTER;
     scene.update(0.0);
-    Ok((scene, Rig { ball: ball_i, flippers, bumpers, plunger: plunger_i, bumper_lights }))
+    Ok((scene, Rig { ball: ball_i, flippers, plunger: plunger_i, ball_light, ball_light_offset }))
 }
 
 /// Copies the game state into the scene objects and lights.
@@ -475,6 +478,11 @@ pub fn sync(scene: &mut Scene, game: &Game, rig: &Rig) {
     b.turn = 0.0;
     b.flash = 0.0;
 
+    let hit = game.bumpers.iter().map(|bumper| bumper.flash).fold(0.0, f32::max);
+    let light = &mut scene.lights[rig.ball_light];
+    light.pos = [b.pos[0], b.pos[1] - rig.ball_light_offset];
+    light.strength = if game.state == State::Playing { 0.45 * (hit / 0.35).clamp(0.0, 1.0) } else { 0.0 };
+
     for i in 0..2 {
         let f = &game.flippers[i];
         let (mid, angle) = flipper_pose(f.pivot, f.angle);
@@ -482,18 +490,6 @@ pub fn sync(scene: &mut Scene, game: &Game, rig: &Rig) {
         o.pos = at(mid);
         o.turn = angle;
         o.flash = 0.0;
-    }
-
-    for i in 0..3 {
-        let b = &game.bumpers[i];
-        let hit = (b.flash / 0.35).clamp(0.0, 1.0);
-        let o = &mut scene.objects[rig.bumpers[i]];
-        o.paint = i;
-        o.flash = hit;
-        let l = &mut scene.lights[rig.bumper_lights[i]];
-        l.pos = at(b.pos);
-        l.radius = 34.0 + 46.0 * hit;
-        l.strength = 0.14 + 0.86 * hit;
     }
 
     let p = &mut scene.objects[rig.plunger];
@@ -594,9 +590,9 @@ mod tests {
         game.bumpers[1].flash = 0.35;
         sync(&mut scene, &game, &rig);
         assert_eq!(scene.objects[rig.ball].pos, at([160.0, 250.0]));
-        assert_eq!(scene.objects[rig.bumpers[1]].paint, 1);
-        assert_eq!(scene.objects[rig.bumpers[1]].flash, 1.0);
-        assert!(scene.lights[rig.bumper_lights[1]].strength > 0.99);
+        assert_eq!(scene.objects[rig.ball].flash, 0.0);
+        assert_eq!(scene.lights[rig.ball_light].strength, 0.45);
+        assert!(scene.lights[rig.ball_light].radius <= 1.5 * table::BALL_R);
         let (mid, angle) = flipper_pose(game.flippers[0].pivot, game.flippers[0].angle);
         assert_eq!(scene.objects[rig.flippers[0]].pos, at(mid));
         assert_eq!(scene.objects[rig.flippers[0]].turn, angle);
@@ -604,6 +600,7 @@ mod tests {
         game.state = State::GameOver;
         sync(&mut scene, &game, &rig);
         assert_eq!(scene.objects[rig.ball].pos, [-1000.0, -1000.0]);
+        assert_eq!(scene.lights[rig.ball_light].strength, 0.0);
     }
 
     #[test]
